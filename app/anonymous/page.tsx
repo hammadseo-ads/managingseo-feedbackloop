@@ -8,10 +8,7 @@ const ANON_DRAFT_KEY = "mseo_anon_draft_v1";
 
 export default function AnonymousFormPage() {
   const [formOpen, setFormOpen] = useState<boolean | null>(null);
-  const [passcode, setPasscode] = useState("");
-  const [unlocked, setUnlocked] = useState(false);
-  const [authError, setAuthError] = useState("");
-  const [verifying, setVerifying] = useState(false);
+  const [website, setWebsite] = useState("");
 
   const [cultureScore, setCultureScore] = useState<number | null>(null);
   const [keepDoing, setKeepDoing] = useState("");
@@ -38,8 +35,6 @@ export default function AnonymousFormPage() {
       const saved = sessionStorage.getItem(ANON_DRAFT_KEY);
       if (saved) {
         const draft = JSON.parse(saved);
-        if (typeof draft.passcode === "string") setPasscode(draft.passcode);
-        if (draft.unlocked) setUnlocked(true);
         if (typeof draft.cultureScore === "number") setCultureScore(draft.cultureScore);
         if (typeof draft.keepDoing === "string") setKeepDoing(draft.keepDoing);
         if (typeof draft.frustrations === "string") setFrustrations(draft.frustrations);
@@ -59,13 +54,11 @@ export default function AnonymousFormPage() {
   }, []);
 
   useEffect(() => {
-    if (!unlocked || submitted) return;
+    if (submitted) return;
     try {
       sessionStorage.setItem(
         ANON_DRAFT_KEY,
         JSON.stringify({
-          passcode,
-          unlocked,
           cultureScore,
           keepDoing,
           frustrations,
@@ -80,9 +73,7 @@ export default function AnonymousFormPage() {
       // Ignore storage write errors
     }
   }, [
-    unlocked,
     submitted,
-    passcode,
     cultureScore,
     keepDoing,
     frustrations,
@@ -92,29 +83,6 @@ export default function AnonymousFormPage() {
     ceoForADay,
     additionalNotes,
   ]);
-
-  async function handleUnlock(e: React.FormEvent) {
-    e.preventDefault();
-    setAuthError("");
-    setVerifying(true);
-    try {
-      const res = await fetch("/api/verify-passcode", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ passcode, formType: "anonymous" }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setAuthError(data.error || "Invalid passcode.");
-      } else {
-        setUnlocked(true);
-      }
-    } catch {
-      setAuthError("Could not verify passcode. Please try again.");
-    } finally {
-      setVerifying(false);
-    }
-  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -129,7 +97,7 @@ export default function AnonymousFormPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          passcode,
+          website,
           cultureScore,
           keepDoing,
           frustrations,
@@ -232,38 +200,20 @@ export default function AnonymousFormPage() {
       </header>
 
       <main className="max-w-3xl mx-auto px-6 pt-10">
-        {!unlocked ? (
-          <div className="max-w-md mx-auto mt-10 rounded-2xl bg-[#141414] border border-[#262626] p-8">
-            <div className="w-11 h-11 rounded-xl bg-[#5ED84B]/10 border border-[#5ED84B]/30 flex items-center justify-center text-[#5ED84B] mb-5">
-              <Lock className="w-5 h-5" />
-            </div>
-            <h1 className="text-xl font-bold text-white mb-2">Enter Team Passcode</h1>
-            <p className="text-sm text-[#B3B3B3] mb-6">
-              Everyone uses the exact same passcode to unlock Form 1 so your identity is never
-              linked to your answers.
-            </p>
-            <form onSubmit={handleUnlock} className="space-y-4">
-              <input
-                type="password"
-                required
-                value={passcode}
-                onChange={(e) => setPasscode(e.target.value)}
-                placeholder="Enter team passcode"
-                className="w-full px-4 py-3 rounded-xl bg-[#0A0A0A] border border-[#262626] text-white placeholder-[#737373] focus:outline-none focus:border-[#5ED84B] text-sm"
-              />
-              {authError && <p className="text-xs text-red-400">{authError}</p>}
-              <button
-                type="submit"
-                disabled={verifying}
-                className="w-full py-3 rounded-xl bg-[#5ED84B] hover:bg-[#4CC639] text-black font-semibold text-sm flex items-center justify-center gap-2 transition disabled:opacity-60"
-              >
-                {verifying ? <Loader2 className="w-4 h-4 animate-spin" /> : "Unlock Anonymous Form"}
-              </button>
-            </form>
+        <form onSubmit={handleSubmit} className="space-y-8">
+          <div className="hidden" aria-hidden="true">
+            <label htmlFor="website">Website</label>
+            <input
+              id="website"
+              name="website"
+              type="text"
+              tabIndex={-1}
+              autoComplete="off"
+              value={website}
+              onChange={(e) => setWebsite(e.target.value)}
+            />
           </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-8">
-            <div>
+          <div>
               <p className="text-[#5ED84B] text-xs font-semibold uppercase tracking-widest mb-2">
                 Form 1 of 2
               </p>
@@ -449,8 +399,7 @@ export default function AnonymousFormPage() {
                 "Submit Anonymous Feedback"
               )}
             </button>
-          </form>
-        )}
+        </form>
       </main>
     </div>
   );

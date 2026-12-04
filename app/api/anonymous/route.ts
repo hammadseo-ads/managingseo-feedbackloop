@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { ensureTables, getPortalSettings, getSql } from "@/lib/db";
-import { verifyTeamPasscode } from "@/lib/passcodes";
 
 export const dynamic = "force-dynamic";
 
@@ -8,7 +7,7 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     const {
-      passcode,
+      website,
       cultureScore,
       keepDoing,
       frustrations,
@@ -19,8 +18,9 @@ export async function POST(req: Request) {
       additionalNotes,
     } = body;
 
-    if (!verifyTeamPasscode(String(passcode || ""))) {
-      return NextResponse.json({ error: "Invalid team passcode." }, { status: 401 });
+    // Silent anti-bot honeypot check
+    if (String(website || "").trim() !== "") {
+      return NextResponse.json({ success: true });
     }
 
     const settings = await getPortalSettings();

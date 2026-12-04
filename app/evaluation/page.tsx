@@ -564,15 +564,22 @@ export default function EvaluationFormPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-white mb-2">
-                  Why? Summarize your justification based on ROI, impact, and market value *
+                <label className="block text-sm font-medium text-white mb-1.5">
+                  How does your request align with current market standards and the financial value
+                  you bring to the company? *
                 </label>
+                <p className="text-xs text-[#B3B3B3] mb-2 leading-relaxed">
+                  As market dynamics and agency profit margins evolve, increments are evaluated
+                  based on current market benchmarks and the direct impact you create—such as
+                  client retention, revenue growth, efficiency, or profitability—rather than
+                  automatic year-over-year adjustments.
+                </p>
                 <textarea
                   required
                   rows={4}
                   value={incrementJustification}
                   onChange={(e) => setIncrementJustification(e.target.value)}
-                  placeholder="Connect your expected increment to the value and skills you bring..."
+                  placeholder="Share specific ways your work contributed to client growth, retention, time/cost savings, or overall company profitability, alongside current market benchmarks for your role..."
                   className="w-full px-4 py-3 rounded-xl bg-[#0A0A0A] border border-[#262626] text-white placeholder-[#737373] focus:outline-none focus:border-[#5ED84B] text-sm"
                 />
               </div>

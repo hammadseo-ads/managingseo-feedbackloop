@@ -194,7 +194,7 @@ export default async function HomePage() {
           </h3>
           <p className="text-xs text-[#B3B3B3] leading-relaxed">
             In a small agency, asking for your department or job title can reveal who wrote what.
-            That&apos;s why Form 1 uses a single shared team passcode, collects zero personal
+            That&apos;s why Form 1 requires no login or passcode, collects zero personal
             identifiers, does not log IP addresses, and stores only the calendar date (never the
             exact minute). Please focus feedback on systems, workflows, and actionable issues so
             we can fix them quickly.
