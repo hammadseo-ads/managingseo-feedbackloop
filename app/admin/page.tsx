@@ -14,6 +14,10 @@ import {
   ArrowLeft,
   ChevronDown,
   ChevronUp,
+  KeyRound,
+  Copy,
+  Check,
+  UserPlus,
 } from "lucide-react";
 
 interface AnonymousRow {
@@ -52,6 +56,14 @@ interface PortalSettings {
   evaluationOpen: boolean;
 }
 
+interface PasscodeRow {
+  id: number;
+  employee_name: string;
+  passcode: string;
+  created_at: string;
+  submitted: boolean;
+}
+
 function escapeCsv(val: unknown): string {
   const s = String(val ?? "");
   const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
@@ -78,9 +90,12 @@ export default function AdminPage() {
   const [loginError, setLoginError] = useState("");
   const [loggingIn, setLoggingIn] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<"anonymous" | "evaluations">("anonymous");
+  const [activeTab, setActiveTab] = useState<"anonymous" | "evaluations" | "passcodes">(
+    "anonymous"
+  );
   const [anonymousList, setAnonymousList] = useState<AnonymousRow[]>([]);
   const [evaluationList, setEvaluationList] = useState<EvaluationRow[]>([]);
+  const [passcodeList, setPasscodeList] = useState<PasscodeRow[]>([]);
   const [settings, setSettings] = useState<PortalSettings>({
     anonymousOpen: true,
     evaluationOpen: true,
@@ -88,6 +103,11 @@ export default function AdminPage() {
   const [loadingData, setLoadingData] = useState(false);
   const [adminError, setAdminError] = useState("");
   const [expandedEvalId, setExpandedEvalId] = useState<number | null>(null);
+
+  const [newEmployeeName, setNewEmployeeName] = useState("");
+  const [newCustomCode, setNewCustomCode] = useState("");
+  const [savingPasscode, setSavingPasscode] = useState(false);
+  const [copiedId, setCopiedId] = useState<number | null>(null);
 
   async function fetchAdminData() {
     setLoadingData(true);
@@ -107,6 +127,7 @@ export default function AdminPage() {
       setAuthenticated(true);
       setAnonymousList(data.anonymous || []);
       setEvaluationList(data.evaluations || []);
+      setPasscodeList(data.passcodes || []);
       setSettings(data.settings || { anonymousOpen: true, evaluationOpen: true });
     } catch {
       setAdminError("Network error while loading dashboard data.");
@@ -261,6 +282,96 @@ export default function AdminPage() {
     );
   }
 
+  async function handleCreatePasscode(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newEmployeeName.trim()) return;
+    setAdminError("");
+    setSavingPasscode(true);
+    try {
+      const res = await fetch("/api/admin/passcodes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "create",
+          employeeName: newEmployeeName.trim(),
+          passcode: newCustomCode.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAdminError(data.error || "Failed to create employee passcode.");
+        return;
+      }
+      setNewEmployeeName("");
+      setNewCustomCode("");
+      await fetchAdminData();
+    } catch {
+      setAdminError("Network error while creating passcode.");
+    } finally {
+      setSavingPasscode(false);
+    }
+  }
+
+  async function handleRegeneratePasscode(id: number, employeeName: string) {
+    if (!confirm(`Generate a new passcode for ${employeeName}? The old code will stop working.`)) {
+      return;
+    }
+    setAdminError("");
+    try {
+      const res = await fetch("/api/admin/passcodes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "regenerate", id }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAdminError(data.error || "Failed to regenerate passcode.");
+        return;
+      }
+      await fetchAdminData();
+    } catch {
+      setAdminError("Network error while regenerating passcode.");
+    }
+  }
+
+  async function handleDeletePasscode(id: number, employeeName: string) {
+    if (!confirm(`Remove ${employeeName}'s Form 2 passcode?`)) return;
+    setAdminError("");
+    try {
+      const res = await fetch("/api/admin/passcodes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "delete", id }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAdminError(data.error || "Failed to delete passcode.");
+        return;
+      }
+      await fetchAdminData();
+    } catch {
+      setAdminError("Network error while deleting passcode.");
+    }
+  }
+
+  async function copyPasscode(id: number, code: string) {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1800);
+    } catch {
+      setAdminError("Could not copy to clipboard.");
+    }
+  }
+
+  function exportPasscodesCsv() {
+    downloadCsv(
+      `managingseo-team-passcodes-${new Date().toISOString().slice(0, 10)}.csv`,
+      ["Employee Name", "Form 2 Passcode", "Status"],
+      passcodeList.map((p) => [p.employee_name, p.passcode, p.submitted ? "Submitted" : "Pending"])
+    );
+  }
+
   const avgCulture =
     anonymousList.length > 0
       ? (
@@ -410,7 +521,7 @@ export default function AdminPage() {
 
         {/* Tabs + Export */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#262626] pb-4">
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               onClick={() => setActiveTab("anonymous")}
               className={`px-4 py-2 rounded-xl text-sm font-medium flex items-center gap-2 transition ${
@@ -433,10 +544,27 @@ export default function AdminPage() {
               <FileText className="w-4 h-4" />
               Self-Evaluations ({evaluationList.length})
             </button>
+            <button
+              onClick={() => setActiveTab("passcodes")}
+              className={`px-4 py-2 rounded-xl text-sm font-medium flex items-center gap-2 transition ${
+                activeTab === "passcodes"
+                  ? "bg-[#5ED84B] text-black font-semibold"
+                  : "bg-[#141414] text-[#B3B3B3] border border-[#262626] hover:text-white"
+              }`}
+            >
+              <KeyRound className="w-4 h-4" />
+              Team Passcodes ({passcodeList.length})
+            </button>
           </div>
 
           <button
-            onClick={activeTab === "anonymous" ? exportAnonymousCsv : exportEvaluationsCsv}
+            onClick={
+              activeTab === "anonymous"
+                ? exportAnonymousCsv
+                : activeTab === "evaluations"
+                ? exportEvaluationsCsv
+                : exportPasscodesCsv
+            }
             className="px-4 py-2 rounded-xl bg-[#141414] border border-[#262626] hover:border-[#5ED84B] text-xs font-medium text-white flex items-center gap-2 self-start sm:self-auto transition"
           >
             <Download className="w-4 h-4 text-[#5ED84B]" />
@@ -585,6 +713,123 @@ export default function AdminPage() {
                   </div>
                 );
               })
+            )}
+          </div>
+        )}
+
+        {/* Tab 3: Team Passcodes Manager */}
+        {activeTab === "passcodes" && (
+          <div className="space-y-6">
+            <div className="rounded-2xl bg-[#141414] border border-[#262626] p-6">
+              <h2 className="text-base font-semibold text-white mb-1">
+                Form 2 Individual Passcodes
+              </h2>
+              <p className="text-xs text-[#B3B3B3] mb-5">
+                Each employee&apos;s personal passcode unlocks Form 2 (/evaluation) and automatically
+                locks their name. If this list is empty (and <code className="text-[#5ED84B]">EVAL_PASSCODES</code> is unset), Form 2 falls back to your shared <code className="text-[#5ED84B]">TEAM_PASSCODE</code>.
+              </p>
+
+              <form onSubmit={handleCreatePasscode} className="grid sm:grid-cols-3 gap-3">
+                <input
+                  type="text"
+                  required
+                  value={newEmployeeName}
+                  onChange={(e) => setNewEmployeeName(e.target.value)}
+                  placeholder="Employee full name (e.g., Sohaib Rafaqat)"
+                  className="px-4 py-2.5 rounded-xl bg-[#0A0A0A] border border-[#262626] text-white placeholder-[#737373] focus:outline-none focus:border-[#5ED84B] text-sm"
+                />
+                <input
+                  type="text"
+                  value={newCustomCode}
+                  onChange={(e) => setNewCustomCode(e.target.value)}
+                  placeholder="Custom code (leave blank to auto-generate)"
+                  className="px-4 py-2.5 rounded-xl bg-[#0A0A0A] border border-[#262626] text-white placeholder-[#737373] focus:outline-none focus:border-[#5ED84B] text-sm"
+                />
+                <button
+                  type="submit"
+                  disabled={savingPasscode}
+                  className="py-2.5 px-4 rounded-xl bg-[#5ED84B] hover:bg-[#4CC639] text-black font-semibold text-sm flex items-center justify-center gap-2 transition disabled:opacity-60"
+                >
+                  {savingPasscode ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <>
+                      <UserPlus className="w-4 h-4" />
+                      Add &amp; Generate
+                    </>
+                  )}
+                </button>
+              </form>
+            </div>
+
+            {passcodeList.length === 0 ? (
+              <div className="rounded-2xl bg-[#141414] border border-[#262626] p-10 text-center text-sm text-[#737373]">
+                No individual Form 2 passcodes created yet. Add team members above to generate
+                their personal codes.
+              </div>
+            ) : (
+              <div className="rounded-2xl bg-[#141414] border border-[#262626] overflow-hidden">
+                <div className="divide-y divide-[#262626]">
+                  {passcodeList.map((row) => (
+                    <div
+                      key={row.id}
+                      className="p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#191919] transition"
+                    >
+                      <div className="flex items-center gap-3">
+                        <span className="font-semibold text-white text-sm">
+                          {row.employee_name}
+                        </span>
+                        <span
+                          className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                            row.submitted
+                              ? "bg-[#5ED84B]/15 text-[#5ED84B]"
+                              : "bg-white/10 text-[#B3B3B3]"
+                          }`}
+                        >
+                          {row.submitted ? "Submitted" : "Pending"}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <code className="px-3 py-1.5 rounded-lg bg-[#0A0A0A] border border-[#262626] text-[#5ED84B] font-mono text-xs tracking-wider">
+                          {row.passcode}
+                        </code>
+                        <button
+                          onClick={() => copyPasscode(row.id, row.passcode)}
+                          className="px-2.5 py-1.5 rounded-lg bg-[#0A0A0A] border border-[#262626] hover:border-[#5ED84B] text-xs text-[#B3B3B3] hover:text-white flex items-center gap-1.5 transition"
+                          title="Copy passcode"
+                        >
+                          {copiedId === row.id ? (
+                            <>
+                              <Check className="w-3.5 h-3.5 text-[#5ED84B]" />
+                              Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3.5 h-3.5" />
+                              Copy
+                            </>
+                          )}
+                        </button>
+                        <button
+                          onClick={() => handleRegeneratePasscode(row.id, row.employee_name)}
+                          className="p-1.5 rounded-lg bg-[#0A0A0A] border border-[#262626] hover:border-[#5ED84B] text-[#B3B3B3] hover:text-white transition"
+                          title="Regenerate passcode"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => handleDeletePasscode(row.id, row.employee_name)}
+                          className="p-1.5 rounded-lg bg-[#0A0A0A] border border-[#262626] hover:border-red-500/50 text-[#737373] hover:text-red-400 transition"
+                          title="Delete passcode"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
             )}
           </div>
         )}

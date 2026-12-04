@@ -24,7 +24,7 @@ export async function POST(req: Request) {
       incrementJustification,
     } = body;
 
-    const auth = verifyEvaluationPasscode(String(passcode || ""));
+    const auth = await verifyEvaluationPasscode(String(passcode || ""));
     if (!auth.valid) {
       return NextResponse.json({ error: "Invalid passcode." }, { status: 401 });
     }

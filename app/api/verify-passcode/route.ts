@@ -44,13 +44,13 @@ export async function POST(req: Request) {
           { status: 403 }
         );
       }
-      if (!isEvalPasscodeConfigured()) {
+      if (!(await isEvalPasscodeConfigured())) {
         return NextResponse.json(
           { error: "TEAM_PASSCODE or EVAL_PASSCODES is not configured on the server." },
           { status: 500 }
         );
       }
-      const result = verifyEvaluationPasscode(passcode);
+      const result = await verifyEvaluationPasscode(passcode);
       if (!result.valid) {
         return NextResponse.json({ error: "Incorrect passcode." }, { status: 401 });
       }

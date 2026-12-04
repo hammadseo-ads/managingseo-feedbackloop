@@ -42,3 +42,10 @@ INSERT INTO portal_settings (key, value) VALUES
   ('anonymous_open', 'true'),
   ('evaluation_open', 'true')
 ON CONFLICT (key) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS eval_passcodes (
+  id SERIAL PRIMARY KEY,
+  employee_name TEXT NOT NULL UNIQUE,
+  passcode TEXT NOT NULL UNIQUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

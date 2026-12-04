@@ -62,6 +62,15 @@ export async function ensureTables() {
     ON CONFLICT (key) DO NOTHING
   `;
 
+  await sql`
+    CREATE TABLE IF NOT EXISTS eval_passcodes (
+      id SERIAL PRIMARY KEY,
+      employee_name TEXT NOT NULL UNIQUE,
+      passcode TEXT NOT NULL UNIQUE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
+
   initialized = true;
 }
 

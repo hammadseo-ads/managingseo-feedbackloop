@@ -13,13 +13,22 @@ export async function GET() {
   try {
     await ensureTables();
     const sql = getSql();
-    const [anonymous, evaluations, settings] = await Promise.all([
+    const [anonymous, evaluations, passcodeRows, settings] = await Promise.all([
       sql`SELECT * FROM anonymous_feedback ORDER BY id DESC`,
       sql`SELECT * FROM self_evaluations ORDER BY created_at DESC`,
+      sql`SELECT id, employee_name, passcode, created_at FROM eval_passcodes ORDER BY employee_name ASC`,
       getPortalSettings(),
     ]);
 
-    return NextResponse.json({ anonymous, evaluations, settings });
+    const submittedNames = new Set(
+      evaluations.map((e) => String(e.employee_name || "").trim().toLowerCase())
+    );
+    const passcodes = passcodeRows.map((p) => ({
+      ...p,
+      submitted: submittedNames.has(String(p.employee_name || "").trim().toLowerCase()),
+    }));
+
+    return NextResponse.json({ anonymous, evaluations, passcodes, settings });
   } catch (err) {
     console.error("Admin data error:", err);
     return NextResponse.json({ error: "Database error." }, { status: 500 });
